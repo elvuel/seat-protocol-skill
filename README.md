@@ -18,6 +18,25 @@ Copy `SKILL.md` into your harness's skill root, or paste its rules into the proj
 - Claude Code: `~/.claude/skills/seat-protocol/SKILL.md`
 - Project level: paste the rules section into the repo's `AGENTS.md`
 
+### Install from GitHub
+
+```bash
+# clone, then copy SKILL.md into the skill root
+git clone https://github.com/elvuel/seat-protocol-skill.git
+mkdir -p ~/.claude/skills/seat-protocol
+cp seat-protocol-skill/SKILL.md ~/.claude/skills/seat-protocol/
+```
+
+Or fetch the single file without cloning:
+
+```bash
+mkdir -p ~/.claude/skills/seat-protocol
+curl -fsSL https://raw.githubusercontent.com/elvuel/seat-protocol-skill/main/SKILL.md \
+  -o ~/.claude/skills/seat-protocol/SKILL.md
+```
+
+Swap `~/.claude` for `~/.codex` on Codex.
+
 Skills are installed per machine and are not distributed with the repo. A skill is usually loaded only in the agent that invokes it, so **subagents cannot read it** — the dispatcher's context pack must therefore carry an absolute path to `SKILL.md`, never a bare filename.
 
 ### Optional: code index
