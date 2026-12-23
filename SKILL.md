@@ -1,40 +1,67 @@
 ---
 name: seat-protocol
-description: 多席位（seat）并行协同协议，与项目/领域无关：写域隔离、心跳、规格先行、diff 增量、审计归档、临时清理、工作历史。调度员开席/收席、席位开工/收尾时使用。
+description: A seat-based parallel collaboration protocol, independent of project, domain and OS: write-domain isolation, heartbeat, spec-first, incremental diff, commit-after-pass, audit archiving, temp cleanup, work history. Use for multi-agent parallel work needing write-domain isolation and closing audits (multi-agent / seat / write-domain / heartbeat). Used by the dispatcher when opening/closing seats and by seats when starting/finishing work.
 ---
 
-# Seat Protocol（通用席位协议）
+# Seat Protocol
 
-席位 = 一个独立工作的专家代理。本协议与项目、语言、领域无关；席位数量不限（并发上限由调度员设定，默认 ≤2）。所有路径均为约定占位：`<repo>` = 工作仓库根，`<seat>` = 席位名，`.seat-tmp/` = 席位临时目录（见前置条件，开席时二选一）。
+A seat = one independently working expert agent. This protocol is independent of project, language, domain and operating system. The concurrency cap means seats running at once **per repo**, default ≤2; excess queues rather than being rejected. When a seat spawns a seat, the parent declares it and the cap counts leaf seats.
 
-## 前置条件
-- **git 是硬依赖**：diff 增量、达标后提交、归档重建、写域核对全部建立在 git 上。开席前调度员跑一次 `git --version`；缺失即停止开席，提示安装（Windows `winget install Git.Git`、macOS `xcode-select --install`、Linux 用发行包管理器），装好再开。
-- 工作目录不是 git 仓库时先 `git init` 并提交一次基线，否则 diff 与归档没有起点。
-- **首次使用问一次工作历史**：是否记录席位工作历史、记在哪、怎么组织；答案进上下文包，后续不再问（见规则 10）。
-- **临时目录二选一，开席时由调度员定**：默认 `<repo>/.seat-tmp/`（随仓库走，好归档好清理），或系统临时目录下的项目专属子目录（Windows `%TEMP%\seat-protocol\<项目名>\`，Unix `$TMPDIR/seat-protocol/<项目名>/`，适合仓库只读或不想污染工作树；`<项目名>` 取仓库根目录名，同名项目再冲突时追加绝对路径的 8 位短哈希）。选定后本轮不再换，所有席位的 `.seat-tmp/` 指同一处。
-- 选仓库内临时目录时，`.seat-tmp/` 必须进 `.gitignore`：心跳是高频写入，不 ignore 会持续污染 `git status` 和 diff 归档。选系统临时目录则无此步骤。
+Placeholders (all resolved **once by the dispatcher** at seat-opening and written into `<repo>/.seat-protocol.md`; seats only read them): `<repo>` repo root (under a worktree, take `git rev-parse --show-toplevel`), `<seat-tmp>` absolute temp directory path, `<seat>` seat name, `<round>` round number (dispatcher's monotonically increasing integer), `<prefix>` commit prefix, `<retain-rounds>` default 20. `<seat>` normalizes to lowercase, no spaces, limited to `[a-z0-9-]` (on case-insensitive filesystems `Docs` and `docs` are the same file).
 
-## 角色
-- **调度员**：开席、分配写域、核查心跳、收尾审计、归档、清理、汇报。
-- **席位**：领任务、写规格、实现、验证、提交、清理、回报。
+## Preconditions
 
-## 规则
-1. **写域隔离**：每席声明且只写自己的文件集合；跨域需求报调度员扩域，不擅自越界。
-2. **规格先行**：动手前把规格/决策写入 `.seat-tmp/<seat>.notes.md`，减少返工与口头传承。
-3. **心跳**：每 ~60s 写 `.seat-tmp/<seat>.hb` 一行 `phase=<阶段>`；调度员以 hb 陈旧度判断席位存活，陈旧即 ping。长时间无输出的阶段（等调度员答复、跑编译）同样按 ~60s 写，`phase=` 后写当前阶段名即可。**60s 只是占位默认值，不是规定**：每次写 hb 都是一次与 harness 的交互，席位数多、单席任务短时这个频率很浪费。开席时由调度员按业务节奏和资源定间隔，运行中可随时改（在新 hb 行里注明即可），判死阈值随之调整。取值原则：陈旧到足以判死，又不至于把交互打满。
-4. **diff 增量**：席位读变更用 git diff / 代码索引 snippet，不全量重读文件；每席变更追加到 `.seat-tmp/<seat>.diff`。
-5. **达标后提交**："达标"指该席的验收判据通过，判据由调度员在上下文包里给出：代码＝测试全绿；文档＝链接可解析、结构与术语检查通过；运维＝变更在目标环境执行成功且回滚在案；调研/数据＝关键数字抽样核对、来源可溯。无可机检判据时降级为自检清单逐项过 + 调度员抽查，不许以"没有测试"为由直接提交。commit 只 add 具体文件；提交信息 `<项目轮次前缀>: <摘要>`，前缀由调度员在上下文包里指定。进度清单（ROADMAP 等）由调度员统一写，席位不碰。
-6. **审计归档**：席位完成后调度员核对写域/消息/清理；把席位 diff 归档到 `<repo>/docs/seat-diffs/<round>.diff`（席位已删则用 `git show <hash>` 重建），再执行清理。
-7. **临时清理**：席位自产临时文件（.hb/.notes/.diff/日志/basetemp）在"该席完成且无其它席引用"时立即删除，无论落在哪个盘；不依赖每日清理。**例外：`.diff` 由调度员归档后才删，席位不自行删。**引用判定：由调度员在收尾时核对，席位不扫其它席的笔记；调度员认为仍被引用的文件，在收尾清单里点名留下。
-8. **上下文包**：新开席位收到任务时附带：仓库路径、分支、约束（依赖、接口面、体积上限等）、相邻轮次提交号、写域、禁碰清单。
-9. **暂停/恢复**：调度员可暂停/恢复任意席位；恢复时席位从 `.notes.md` 断点续做。
-10. **工作历史**：首次使用本协议时调度员问一次——是否记录、记在哪、怎么组织，答案进上下文包，之后不再问。默认关闭。开启后默认追加到 `<repo>/docs/seat-log/<YYYY-MM-DD>.md`，每席两行：`<开始时间> <seat> 开始 <任务>`、`<离场时间> <seat> 离场 <达标|未达标|中止> <产物>`。组织方式可选按天、按席位、按轮次或交 harness 自动归置，用户自定义优先。阶段更新搭心跳顺风车：写 `.hb` 时顺带追加一行，不增加交互次数，粒度因此受心跳间隔限制。也允许席位自行追加，但与顺风车二选一，不同时写。
+Run four checks before opening a seat; any failure means do not open. Exit codes are read per shell (Bash `$?`, PowerShell `$LASTEXITCODE`; do not chain with `&&`, PS 5.1 does not support it):
 
-## 调度员清单（每席收尾）
-- [ ] 核对提交与声明写域一致
-- [ ] 归档 diff 到 `<repo>/docs/seat-diffs/`
-- [ ] 进度清单追加一行 `<round> <摘要> — <hash>`
-- [ ] 删除该席 `.seat-tmp` 自产文件（仍被引用的点名留下）
-- [ ] 核对工作历史的离场行与完成情况一致
-- [ ] 末席收尾后删除该项目的临时子目录（仅系统临时目录分支）
-- [ ] 关闭席位进程
+```bash
+# Git Bash / Linux / macOS
+git --version >/dev/null 2>&1 || { echo NOGIT; exit 1; }        # on macOS probe CLT first: xcode-select -p
+git rev-parse --verify -q HEAD >/dev/null 2>&1 || { git init -q; git commit -q --allow-empty -m "chore: seat-protocol baseline"; }
+git check-ignore -q .seat-tmp/; rc=$?; [ $rc -eq 1 ] && printf '%s\n' '.seat-tmp/' >> .gitignore   # append, not overwrite
+[ $rc -ge 128 ] && { echo NOT_A_REPO; exit 1; }
+```
+
+- **Temp directory: pick one, resolved to an absolute path at seat-opening and written into the config.** Default `<repo>/.seat-tmp/`; or a project-specific subdirectory under the system temp directory. Resolution: Windows PowerShell `$env:TEMP` (Git Bash uses `$TEMP`; `%TEMP%` expands only in cmd.exe), Unix `${TMPDIR:-/tmp}` (on macOS also strip the trailing slash with `${TMPDIR%/}`, otherwise you get a double slash). Name the directory with the uid to avoid multi-user collisions: `seat-protocol/<project>-$UID/`. If the repo or temp dir lands on a UNC/network path, fall back to the in-repo branch. System temp is tmpfs and gets cleaned by the OS (macOS ~3 days, Linux tmpfiles default 10 days), so **any round that must survive a reboot must use the in-repo branch**.
+- **Session config lives at `<repo>/.seat-protocol.md`**: absolute temp path, round number, heartbeat N, death threshold, retain-rounds, work-history switch and mode. Not inside `.seat-tmp/` — that directory gets deleted by the last seat. The file's absence is what makes this a "first use".
+- On the in-repo branch, `.seat-tmp/` must be in `.gitignore`; add `.gitattributes` for `docs/seat-diffs/`: `docs/seat-diffs/** text eol=lf`, otherwise with `core.autocrlf=true` archived diffs get rewritten to CRLF. On Windows also check `core.longpaths`; when false set it true, otherwise notes at deep paths are silently dropped by `git add`.
+
+## Roles
+
+- **Dispatcher**: open seats, assign write domains, check heartbeats, closing audit, archive, clean up, report. The protocol does not monitor the dispatcher; when the dispatcher itself dies, a human takes over.
+- **Seat**: take a task, write the spec, implement, verify, commit, clean up, report.
+
+## Rules
+
+1. **Write-domain isolation**: the write domain is what the dispatcher assigns, recorded at seat-opening in `<seat-tmp>/domains.md` (one line per seat: seat → file set). A seat writes only its own line. When several seats share a file they must split by section anchor (`guide.md#§3`), anchors registered on that line. Cross-domain needs go to the dispatcher for **written approval** and are appended to that seat's context pack; same-domain conflicts go by request order, and a dispatcher override must state why. The last seat closes by pairwise-comparing domains.md and reporting overlaps.
+2. **Spec-first (incl. pause/resume)**: before acting, write spec and decisions into `<seat-tmp>/<seat>.notes.md`, with a first line `still-referenced: <file list>`. The note is the breakpoint: pause, resume, reboot and harness switch all continue from it. On pause write `phase=paused`, so pause is distinguishable from hung. The note is deleted only after the seat leaves and the dispatcher archives it.
+3. **Heartbeat (event-driven)**: agents have no clock, so the heartbeat is written by event — one line on each phase change, and one line every N tool calls within a phase, N set at seat-opening (default 3). The file is `<seat-tmp>/<seat>.hb`. Line format `phase=<phase>[ expect=<expected silence>]`; phases that are normally silent (research, full read-through) report expect. The dispatcher does not poll: on waking it compares hb mtime against the death threshold (default 5 minutes without update), pings once past it, declares dead past a second. mtime comparison is valid only within one filesystem; across machines compare the in-line timestamp. When the repo sits on a cross-filesystem mount (WSL `/mnt/*`, network drives) or an iCloud-synced directory, double N at least. The interval is a cost knob: every hb write is one harness interaction, so raise it when seats are many or tasks short.
+4. **Incremental diff**: read changes with `git diff <adjacent-commit> -- <write-domain>` or code-index snippets, not full re-reads; for prose artifacts you may read a whole section, and terminology/tone consistency is what a documentation seat must read in full. Each seat writes its diff **overwrite-style** to `<seat-tmp>/<seat>.diff` before committing.
+5. **Commit-after-pass**: "pass" means the seat's acceptance criteria hold, in three tiers — **machine-checkable** (tests green, doc link/structure checks) / **human-checkable** (state who checks, what, sampling rate) / **not checkable** (commit is labelled "unverified"). Criteria come from the dispatcher in the context pack; when absent the seat writes its own floor checklist and submits it with the report for sampling — "no tests" is never a reason to commit directly. Commit adds only files in the write domain, then verifies with `git diff --cached --name-only` that every write-domain file is staged; commit message is `<prefix>/<seat>: <summary>`. The progress list is written by the dispatcher only. With several seats in one round, before the last seat closes the dispatcher runs the **merged-state criterion** = union of the seats' machine-checkable criteria against the merged working tree, plus one sampled human-checkable criterion.
+6. **Audit archiving**: **one per seat**, at `<repo>/docs/seat-diffs/<round>/<seat>.diff`, never merged; `.notes.md` is copied alongside into the same directory. Text artifacts store the diff; non-text artifacts (sheets, images, exported reports) store path + size + hash + one-line summary. Archiving precedes cleanup. When storing only a pointer, the diff is fetched live with `git show <hash>`, hash from the seat's report. **Rotation**: keep the most recent `<retain-rounds>` (default 20) rounds, delete older.
+7. **Temp cleanup**: after the seat leaves and the dispatcher archives, delete its self-produced files (`.hb` / logs / basetemp); `.notes` and `.diff` are deleted after archiving. Files of a declared-dead seat are deleted by the dispatcher. Reference checks read only the note's first line, never full notes; files still referenced are named explicitly in the checklist. On the system branch the last seat deletes only its own uid subdirectory, never the whole directory. On the in-repo branch the last seat deletes `.seat-tmp/` (the config lives outside it, so it survives).
+8. **Context pack**: send per the template below. **The protocol pointer must carry a path** (`<skill-root>/SKILL.md`); a bare filename is not found in a subagent's cwd and the "read: yes" receipt would be false. Round-level fields (repo, branch, constraints, do-not-touch list, skill root, retain-rounds) are sent once per round; the seat pack carries only the differences (write domain, criteria, adjacent commit). The temp directory is sent as the **resolved absolute path**, not the branch name. Missing fields fall back to defaults and are noted in the report.
+9. **Failure and re-dispatch**: a failed seat writes no passing exit line; its note is handed to the dispatcher; it may be re-dispatched and the new seat inherits the note.
+10. **Work history**: switch and mode are read from `.seat-protocol.md`; ask only when the file is absent, then persist the answer. Default off. When on, append by default to `<repo>/docs/seat-log/<YYYY-MM>.md`, two lines per seat: `<start> <seat> start <task>` and `<exit> <seat> exit <pass|fail|aborted> <artifact>`, where `<artifact>` must be locatable (path / URL / change-ticket / one-line conclusion). Phase lines ride the heartbeat into **that log file** (not .hb), soft budget 20 lines per seat per day, over-budget checked at closing rather than blocking the write. Once a week, compress into one monthly summary. Mode (ride-along / seat-appends) lives in the config, one of the two, never both.
+
+**Line protocol**: every protocol file (hb, domains.md, seat-log, archived diff) is UTF-8 without BOM, LF, append-only. PowerShell 5.1's `Out-File` defaults to UTF-16LE with BOM; use `Set-Content -Encoding utf8NoBOM` (PS7) or `[IO.File]::AppendAllText($p,$line,[Text.UTF8Encoding]::new($false))`. Timestamps are uniformly `date +%Y-%m-%dT%H:%M:%S%z` (macOS has BSD date; do not pass `-d`). Shared files may only be appended by shell (one `>>` per line), never edited with an editing tool — those read the whole file and write it back, so two seats editing at once lose lines.
+
+## Context pack template
+
+```
+round <round> | seat <seat> | protocol: read <skill-root>/SKILL.md rules 1-10 first, reply "read: yes"
+repo <repo> | branch <branch> | write-domain <files/anchors> | criteria <machine|human|none + content>
+commit-prefix <prefix> | heartbeat N=<n> | death-threshold <duration> | temp-dir <absolute path> | history <off|ride|self>
+retain-rounds <n> | constraints <…> | adjacent-commit <hash|baseline> | do-not-touch <…>
+```
+
+## Dispatcher checklist (per seat closing, in order)
+
+- [ ] 0. Four preconditions pass
+- [ ] 1. Against domains.md: commit contains only write-domain files, message contains `<seat>`
+- [ ] 2. Archive diff and notes to `<round>/<seat>.*` (before deletion)
+- [ ] 3. Append `<round> <summary> — <hash>` to the progress list
+- [ ] 4. Delete that seat's self-produced files (.diff/.notes after archiving; named keeps stay)
+- [ ] 5. Check the work-history exit line is unique and matches completion (only when history is on)
+- [ ] 6. Terminate the seat: subagent = confirm it returned; standalone process = `taskkill /PID <pid> /T /F` (Win) or `pkill -TERM -P <pid>; kill <pid>` (Unix). Register the pid at seat-opening. If it will not die, record as unclosed, do not skip silently
+
+**Project-level closing (last seat)**: pairwise-compare domains.md and report overlaps; run the merged-state criterion; delete the temp subdirectory (system branch, own uid only) or `.seat-tmp/` (in-repo branch); rotate seat-diffs and seat-log.

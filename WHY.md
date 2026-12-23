@@ -43,7 +43,7 @@
 ## 怎么用
 
 - **WHY.md 是给人看的**：本文没有运行时规则引用它，不必进 agent 上下文。进上下文的只有 SKILL.md。
-- **装成技能**：把 SKILL.md 放进 harness 的技能根（例如 ~/.codex/skills/seat-protocol/）。注意技能通常只在发起调用的那个 agent 里加载，子代理读不到——所以上下文包必须带协议指针，见规则 8。
+- **装成技能**：把 SKILL.md 放进 harness 的技能根——Codex `~/.codex/skills/seat-protocol/`、Claude Code `~/.claude/skills/seat-protocol/`、项目级则贴进 AGENTS.md。技能按机器安装、不随仓库分发；clone 到新机器后技能不在，以上下文包指针为准。注意技能通常只在发起调用的那个 agent 里加载，子代理读不到——所以上下文包的指针必须带路径，见规则 8。
 - **贴进 AGENTS.md**：项目级使用时，把规则节选贴进 AGENTS.md，让每个入席的代理开局就读到。
 - **调度员用法**：开席时按模板发上下文包（轮级字段发一次，席位包只写差异）；收席时按清单逐项核查。
 - **席位用法**：开工写笔记、按事件写心跳、用 diff 读变更、达标后提交、离场后删临时文件、回报改动清单与 commit hash。
