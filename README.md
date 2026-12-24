@@ -16,6 +16,8 @@ A **seat** is one independently working expert agent. A **dispatcher** opens sea
 - [impl/python/seattemp.py](impl/python/seattemp.py) — the reclaim runner behind rule 12 (`ref` / `gc` / `janitor` / `history`).
 - [tests/conformance.py](tests/conformance.py) — behavioural suite for the reclaim invariants; CI runs it on ubuntu / macos / windows.
 
+Five per-seat observability dimensions are spec'd, not code'd: plan (rule 2 `plan:` line), task states (rule 3 `task=` hb lines), and the closing record in `docs/seat-progress.md` (rule 5) carrying round, seat, duration, done/total, outcome and hash. Duration is computed by the dispatcher from the seat's first and last hb timestamp, and degrades to `-` rather than to a wrong number.
+
 This skill supersedes `seat-temp-hygiene`: its N1–N14 are carried by rule 12 and by `impl/`, its invariants by `tests/conformance.py`, its CLI by the runner above. There is no separate skill name.
 
 Revision discipline: a change to a reclaim invariant must ship with a falsification scenario; a prose change that does not touch the suite does not ship; changing the runner's contract downgrades every platform's verified status until CI is green again.
@@ -106,7 +108,7 @@ report changed files + commit hash
 0. four preconditions pass
 1. against domains.md: commit touches only src/cache/*, message contains api-cache
 2. archive .seat-tmp/api-cache.diff and .notes.md to docs/seat-diffs/12/api-cache.*
-3. append "12 add cache eviction — 9f3c1ab" to the progress list
+3. append "2026-12-24T10:14:02+0800 12 api-cache 412 3/3 pass add cache eviction — 9f3c1ab" to docs/seat-progress.md
 4. delete the seat's .hb and logs; .diff and .notes already archived
 5. work-history exit line unique and matching (skipped, history off)
 6. terminate: subagent confirmed returned
