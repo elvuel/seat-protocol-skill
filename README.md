@@ -2,6 +2,10 @@
 
 A general seat-based collaboration protocol for running several expert agents in parallel on one repo. Independent of project, domain and operating system. Also published under the alias **multi-agent-protocol**.
 
+[![Conformance](https://github.com/elvuel/seat-protocol-skill/actions/workflows/conformance.yml/badge.svg)](https://github.com/elvuel/seat-protocol-skill/actions/workflows/conformance.yml)
+![Platforms](https://img.shields.io/badge/platforms-windows%20%7C%20macOS%20%7C%20linux-blue)
+![Impls](https://img.shields.io/badge/impls-Python3-informational)
+
 A **seat** is one independently working expert agent. A **dispatcher** opens seats, assigns write domains, watches heartbeats, and closes each seat against a checklist. The protocol exists so that parallel work does not collide on files, bloat context, fill the disk with temp files, or lose a seat's progress on restart.
 
 ## File roles
