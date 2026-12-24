@@ -143,8 +143,10 @@ def cmd_gc(a):
             hp = Path(a.History or os.environ.get("SEAT_HISTORY") or (root / "history.log"))   # N14
             hp.parent.mkdir(parents=True, exist_ok=True)
             with open(hp, "a", encoding="utf-8") as fh:
-                fh.write(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} "
-                         f"seat={a.Seat} dir={directory or ''} consumers={','.join(consumers)}\n")
+                # 规则 10 语法：<ts> <exit> <seat> reclaim <dir> <consumers|->
+                fh.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z', time.localtime())} "
+                         f"exit {a.Seat} reclaim {directory or '-'} "
+                         f"{','.join(consumers) if consumers else '-'}\n")
 
 
 def cmd_history(a):

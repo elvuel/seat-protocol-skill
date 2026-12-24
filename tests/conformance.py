@@ -197,7 +197,7 @@ def n14_history_log(t):
     assert not (t.root / "history.log").exists(), "dry-run wrote history"
     t.impl.run("gc", t.root, seat="h1")                  # 真回收
     log = (t.root / "history.log").read_text(encoding="utf-8-sig")
-    assert "seat=h1" in log, log
+    assert "exit h1 reclaim" in log, log
 
 
 def n15_history_clear_and_override(t):
@@ -205,18 +205,18 @@ def n15_history_clear_and_override(t):
     d.mkdir()
     t.impl.run("ref", t.root, seat="h2", directory=str(d))
     t.impl.run("gc", t.root, seat="h2")
-    assert "seat=h2" in (t.root / "history.log").read_text(encoding="utf-8-sig")
+    assert "exit h2 reclaim" in (t.root / "history.log").read_text(encoding="utf-8-sig")
     out = t.impl.run("history", t.root)
-    assert "seat=h2" in out.stdout
+    assert "exit h2 reclaim" in out.stdout
     # 覆盖路径：写到别处（如技能安装目录），默认文件不动
     alt = t.root / "skilldir" / "history.log"
     t.impl.run("ref", t.root, seat="h3", directory=str(d), extra=["-History", str(alt)])
     t.impl.run("gc", t.root, seat="h3", extra=["-History", str(alt)])
     assert alt.exists(), "override history path not written"
-    assert "seat=h3" in alt.read_text(encoding="utf-8-sig")
+    assert "exit h3 reclaim" in alt.read_text(encoding="utf-8-sig")
     # 未知席位不写历史（N14 证伪）
     t.impl.run("gc", t.root, seat="nope")
-    assert "seat=nope" not in (t.root / "history.log").read_text(encoding="utf-8-sig")
+    assert "exit nope reclaim" not in (t.root / "history.log").read_text(encoding="utf-8-sig")
     # -Clear 清默认文件
     t.impl.run("history", t.root, extra=["-Clear"])
     assert not (t.root / "history.log").exists()
@@ -241,6 +241,46 @@ def n16_seat_history_env(t):
     assert not (t.root / "history.log").exists()
 
 
+def n17_reclaim_grammar(t):
+    # 规则 10 语法：<ts> <exit> <seat> reclaim <dir> <consumers|->  —— 六字段
+    d = t.root / "out"
+    d.mkdir()
+    t.impl.run("ref", t.root, seat="g1", directory=str(d), consumers=["c1", "c2"])
+    t.impl.run("gc", t.root, seat="g1")
+    f = (t.root / "history.log").read_text(encoding="utf-8-sig").strip().split(" ")
+    assert len(f) == 6, f"expected 6 fields, got {f}"
+    # Line protocol 时间戳：date +%Y-%m-%dT%H:%M:%S%z
+    import re
+    assert re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{4}$", f[0]), f[0]
+    assert f[1] == "exit" and f[2] == "g1" and f[3] == "reclaim", f
+    assert f[5] == "c1,c2", f
+    # 无消费者写 '-'，不是空串
+    t.impl.run("ref", t.root, seat="g2", directory=str(d))
+    t.impl.run("gc", t.root, seat="g2")
+    last = (t.root / "history.log").read_text(encoding="utf-8-sig").strip().split("\n")[-1].split(" ")
+    assert last[5] == "-", last
+
+
+def n18_no_second_history_file(t):
+    # 规则 10："There is no second history file" —— runner 只许写 history.log
+    d = t.root / "out"
+    d.mkdir()
+    t.impl.run("ref", t.root, seat="s1", directory=str(d))
+    t.impl.run("gc", t.root, seat="s1")
+    names = sorted(p.name for p in t.root.iterdir())
+    assert names == ["history.log", "ledger.json"], f"stray record file: {names}"
+
+
+def n19_skill_prose_consistency(t):
+    # 五个观测维度必须在 spec 里有名有址，否则又变成无家可归的产物
+    s = (REPO / "SKILL.md").read_text(encoding="utf-8")
+    assert "docs/seat-progress.md" in s, "progress list still homeless (rule 5 names no path)"
+    assert "plan: <id> <title>" in s, "rule 2 plan line missing"
+    assert "task=<id>:<open|done|blocked>" in s, "rule 3 task transition missing"
+    assert "`docs/seat-progress.md` from the index" in s, "rule 11 exclusion list stale"
+    assert "<ts> <exit> <seat> reclaim" in s, "rule 10 reclaim grammar missing"
+
+
 SCENARIOS = [
     ("N1/N2", "产物登记", n1_n2_dir_recorded),
     ("N3", "依赖去重", n3_consumer_dedupe),
@@ -257,6 +297,9 @@ SCENARIOS = [
     ("N14", "历史日志", n14_history_log),
     ("N14b", "历史清除与覆盖路径", n15_history_clear_and_override),
     ("N14c", "SEAT_HISTORY 环境覆盖", n16_seat_history_env),
+    ("N17", "回收行语法", n17_reclaim_grammar),
+    ("N18", "无第二份历史文件", n18_no_second_history_file),
+    ("N19", "SKILL.md prose 一致性", n19_skill_prose_consistency),
 ]
 
 
