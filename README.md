@@ -9,6 +9,12 @@ A **seat** is one independently working expert agent. A **dispatcher** opens sea
 - [SKILL.md](SKILL.md) — runtime rules. Goes into the agent's context.
 - [WHY.md](WHY.md) — the argument, for humans. Not loaded into context.
 - [docs/qa-reports/](docs/qa-reports/) — DRILL-style QA reports from past rounds.
+- [impl/python/seattemp.py](impl/python/seattemp.py) — the reclaim runner behind rule 12 (`ref` / `gc` / `janitor` / `history`).
+- [tests/conformance.py](tests/conformance.py) — behavioural suite for the reclaim invariants; CI runs it on ubuntu / macos / windows.
+
+This skill supersedes `seat-temp-hygiene`: its N1–N14 are carried by rule 12 and by `impl/`, its invariants by `tests/conformance.py`, its CLI by the runner above. There is no separate skill name.
+
+Revision discipline: a change to a reclaim invariant must ship with a falsification scenario; a prose change that does not touch the suite does not ship; changing the runner's contract downgrades every platform's verified status until CI is green again.
 
 ## Install
 
@@ -27,7 +33,7 @@ mkdir -p ~/.claude/skills/seat-protocol
 cp seat-protocol-skill/SKILL.md ~/.claude/skills/seat-protocol/
 ```
 
-Or fetch the single file without cloning:
+Or fetch the single file without cloning — note that rule 12's runner then lives outside the install, and reclaim falls back to hand-writing `<seat-tmp>/ledger.json`:
 
 ```bash
 mkdir -p ~/.claude/skills/seat-protocol
