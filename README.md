@@ -16,24 +16,23 @@ This skill supersedes `seat-temp-hygiene`: its N1–N14 are carried by rule 12 a
 
 Revision discipline: a change to a reclaim invariant must ship with a falsification scenario; a prose change that does not touch the suite does not ship; changing the runner's contract downgrades every platform's verified status until CI is green again.
 
-## Install
+## Install & usage
 
-Copy `SKILL.md` into your harness's skill root, or paste its rules into the project's `AGENTS.md`:
+**Fastest: let the harness do it.** Paste one line into your agent:
 
-- Codex: `~/.codex/skills/seat-protocol/SKILL.md`
-- Claude Code: `~/.claude/skills/seat-protocol/SKILL.md`
-- Project level: paste the rules section into the repo's `AGENTS.md`
+> Install the skill from `github.com/elvuel/seat-protocol-skill` into this project's skill directory for you (Claude Code: `.claude/skills/seat-protocol/`; other harnesses: see the roots below), copy `SKILL.md` and, if you want reclaim, `impl/python/seattemp.py`, then tell me the path you wrote to.
 
-### Install from GitHub
+**Skill roots**: Codex `~/.codex/skills/seat-protocol/SKILL.md`; Claude Code `~/.claude/skills/seat-protocol/SKILL.md`; project level, paste the rules into the repo's `AGENTS.md`. Swap `~/.claude` for `~/.codex` on Codex.
+
+**By hand**:
 
 ```bash
-# clone, then copy SKILL.md into the skill root
 git clone https://github.com/elvuel/seat-protocol-skill.git
 mkdir -p ~/.claude/skills/seat-protocol
 cp seat-protocol-skill/SKILL.md ~/.claude/skills/seat-protocol/
 ```
 
-Or fetch the single file without cloning — note that rule 12's runner then lives outside the install, and reclaim falls back to hand-writing `<seat-tmp>/ledger.json`:
+Or fetch the single file without cloning — rule 12's runner then lives outside the install, and reclaim falls back to hand-writing `<seat-tmp>/ledger.json`:
 
 ```bash
 mkdir -p ~/.claude/skills/seat-protocol
@@ -41,13 +40,29 @@ curl -fsSL https://raw.githubusercontent.com/elvuel/seat-protocol-skill/main/SKI
   -o ~/.claude/skills/seat-protocol/SKILL.md
 ```
 
-Swap `~/.claude` for `~/.codex` on Codex.
-
 Skills are installed per machine and are not distributed with the repo. A skill is usually loaded only in the agent that invokes it, so **subagents cannot read it** — the dispatcher's context pack must therefore carry an absolute path to `SKILL.md`, never a bare filename.
 
-### Optional: code index
+**Optional code index**: if the write domain contains code, an index tool such as [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) is recommended. Advisory, never a gate: with no tool the protocol falls back to `git diff`. Stored as `code-index on|off` in `.seat-protocol.md`, asked about once.
 
-If the write domain contains code, an index tool such as [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) is recommended. It is advisory, never a gate: with no tool the protocol falls back to `git diff`. The choice is stored as `code-index on|off` in the repo's `.seat-protocol.md` and is asked about once.
+**Conversational use**: name the skill, then state the request in plain language.
+
+> You: "use seat-protocol — open three seats for the cache work, one per write domain, and keep the temp root off the system drive."
+> Agent: resolves placeholders, writes `.seat-protocol.md` and `domains.md`, sends three context packs.
+
+> You: "the api-cache seat is done; close it."
+> Agent: walks the checklist in order, archives, reclaims by rule 12 with the live-seat list.
+
+> You: "C: is full again — is it seat temp dirs piling up?"
+> Agent: lists `seat-<seat>/` dirs against the ledger, reports orphans, runs `janitor -SweepOrphans` if needed.
+
+**As a CLI directly**: the reclaim runner needs nothing installed.
+
+```
+python impl/python/seattemp.py ref  -Seat build -Dir ./work/tmp/build
+python impl/python/seattemp.py ref  -Seat build -Consumer test
+python impl/python/seattemp.py gc   -Seat build -RunningSeats test   # test live → keep
+python impl/python/seattemp.py gc   -Seat build                      # test gone → reclaim
+```
 
 ## Quick start
 
