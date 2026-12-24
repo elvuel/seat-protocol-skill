@@ -5,8 +5,15 @@ name: conformance
 
 on:
   push:
+    paths: ['tests/**', 'impl/**', '.github/workflows/conformance.yml']
   pull_request:
+    paths: ['tests/**', 'impl/**', '.github/workflows/conformance.yml']
   workflow_dispatch:
+
+# PR 上 push 与 pull_request 会各触发一次；同 ref 只留最新一轮，避免重复 run 互相取消
+concurrency:
+  group: conformance-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   conformance:
