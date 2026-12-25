@@ -305,6 +305,22 @@ def n21_progress_fails_and_pause(t):
     assert f[6].startswith("fails=") and "T2:2" in f[6], f
 
 
+def n22_audit_scenario_mapping(t):
+    # 规则 6 映射步：含 BROKEN 表行的 qa-report 必须有"场景映射"节
+    import re
+    for p in (REPO / "docs/qa-reports").glob("*.md"):
+        text = p.read_text(encoding="utf-8")
+        if re.search(r"\|\s*BROKEN", text):
+            assert "## 场景映射" in text, f"{p.name} has BROKEN rows but no 场景映射 section"
+
+
+def n23_rule_budget(t):
+    # 规则 3 预算：规则数上限 12
+    import re
+    n = len(re.findall(r"^\d+\. \*\*", (REPO / "SKILL.md").read_text(encoding="utf-8"), re.M))
+    assert n <= 12, f"rule count {n} exceeds budget 12"
+
+
 SCENARIOS = [
     ("N1/N2", "产物登记", n1_n2_dir_recorded),
     ("N3", "依赖去重", n3_consumer_dedupe),
@@ -326,6 +342,8 @@ SCENARIOS = [
     ("N19", "SKILL.md prose 一致性", n19_skill_prose_consistency),
     ("N20", "阶梯语法", n20_ladder_grammar),
     ("N21", "fails=/paused 行", n21_progress_fails_and_pause),
+    ("N22", "审计→场景映射", n22_audit_scenario_mapping),
+    ("N23", "规则预算", n23_rule_budget),
 ]
 
 
