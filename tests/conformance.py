@@ -317,8 +317,11 @@ def n22_audit_scenario_mapping(t):
 def n23_rule_budget(t):
     # 规则 3 预算：规则数上限 12
     import re
-    n = len(re.findall(r"^\d+\. \*\*", (REPO / "SKILL.md").read_text(encoding="utf-8"), re.M))
+    text = (REPO / "SKILL.md").read_text(encoding="utf-8")
+    n = len(re.findall(r"^\d+\. \*\*", text, re.M))
     assert n <= 12, f"rule count {n} exceeds budget 12"
+    # 2026-12-24 吸收裁定的字节上限
+    assert len(text.encode("utf-8")) <= 18432, f"SKILL.md exceeds 18432 bytes"
 
 
 SCENARIOS = [
