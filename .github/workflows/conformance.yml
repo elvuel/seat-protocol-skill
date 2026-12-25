@@ -32,3 +32,19 @@ jobs:
 
       - name: run conformance suite
         run: python tests/conformance.py
+
+  # macos 格偶发排队后被 cancelled（非测试失败）；取消后补跑一格
+  macos-retry:
+    name: conformance (macos-latest, retry)
+    needs: conformance
+    if: ${{ always() && contains(needs.conformance.result, 'cancelled') }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: run conformance suite
+        run: python tests/conformance.py
