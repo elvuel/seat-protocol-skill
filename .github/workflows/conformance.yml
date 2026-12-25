@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
@@ -33,11 +33,25 @@ jobs:
       - name: run conformance suite
         run: python tests/conformance.py
 
-  # macos 格偶发排队后被 cancelled（非测试失败）；取消后补跑一格
+  # macos 单独成 job：偶发排队后被 cancelled（非测试失败），needs 它才能拿到 per-leg 结论
+  conformance-macos:
+    name: conformance (macos-latest)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: run conformance suite
+        run: python tests/conformance.py
+
+  # 取消后补跑一格；只在 macos job 被取消时触发
   macos-retry:
     name: conformance (macos-latest, retry)
-    needs: conformance
-    if: ${{ always() && contains(needs.conformance.result, 'cancelled') }}
+    needs: conformance-macos
+    if: ${{ always() && needs.conformance-macos.result == 'cancelled' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
