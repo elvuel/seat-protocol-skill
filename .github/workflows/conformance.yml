@@ -51,7 +51,7 @@ jobs:
   macos-retry:
     name: conformance (macos-latest, retry)
     needs: conformance-macos
-    if: ${{ always() && needs.conformance-macos.result == 'cancelled' }}
+    if: ${{ always() && needs.conformance-macos.result != 'success' && needs.conformance-macos.result != 'skipped' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
