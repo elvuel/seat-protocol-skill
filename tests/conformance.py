@@ -281,6 +281,30 @@ def n19_skill_prose_consistency(t):
     assert "<ts> <exit> <seat> reclaim" in s, "rule 10 reclaim grammar missing"
 
 
+def n20_ladder_grammar(t):
+    # 规则 9 阶梯：闭枚举 + anchor；畸形记 unknown；计数键不是席位名；归档带 attempt 后缀
+    import re
+    s = (REPO / "SKILL.md").read_text(encoding="utf-8")
+    assert "failed-because: <code> <anchor>" in s, "rule 9 grammar missing"
+    assert "never the seat name" in s, "counter key regressed to seat name"
+    assert "<seat>.<n>.diff" in s, "rule 6 attempt suffix missing"
+    ok = re.compile(r"^failed-because: (criteria|domain|dep|env|spec|unknown) \S+$")
+    assert ok.match("failed-because: env cublas64_13.dll")
+    assert not ok.match("failed-because: something went wrong"), "no anchor should not parse"
+    assert not ok.match("failed-because: env"), "missing anchor should not parse"
+    assert not ok.match("failed-because: mood env x"), "code outside enum should not parse"
+
+
+def n21_progress_fails_and_pause(t):
+    # 规则 5：fails= 字段与 round paused 行可解析、有解除条件
+    s = (REPO / "SKILL.md").read_text(encoding="utf-8")
+    assert "fails=<key>:<n>" in s, "progress fails= field missing"
+    assert "round <n> paused" in s, "round pause line missing"
+    assert "lifted when the lever is applied or a human resumes" in s, "pause has no lift condition"
+    f = "2026-12-25T09:00:00+0800 7 docs 120 2/3 fail fails=T2:2 tone too formal — 9c2f1d4".split(" ")
+    assert f[6].startswith("fails=") and "T2:2" in f[6], f
+
+
 SCENARIOS = [
     ("N1/N2", "产物登记", n1_n2_dir_recorded),
     ("N3", "依赖去重", n3_consumer_dedupe),
@@ -300,6 +324,8 @@ SCENARIOS = [
     ("N17", "回收行语法", n17_reclaim_grammar),
     ("N18", "无第二份历史文件", n18_no_second_history_file),
     ("N19", "SKILL.md prose 一致性", n19_skill_prose_consistency),
+    ("N20", "阶梯语法", n20_ladder_grammar),
+    ("N21", "fails=/paused 行", n21_progress_fails_and_pause),
 ]
 
 
